@@ -6,18 +6,18 @@ const path = require('path');
 const pki = require('../lib/pki');
 const topology = require('../lib/topology');
 
-const DATA_DIR = path.join(__dirname, 'data');
+const DATA_DIR = process.env.RGR_CA_DATA || path.join(__dirname, 'data');
 const tag = '\x1b[35m[CA]\x1b[0m';
 const color = (code, s) => `\x1b[${code}m${s}\x1b[0m`;
 
-function initCA(dataDir = DATA_DIR, hostIds = topology.hosts) {
-    fs.mkdirSync(dataDir, { recursive: true });
-    const file = (name) => path.join(dataDir, name);
+function initCA() {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const file = (name) => path.join(DATA_DIR, name);
     if (!fs.existsSync(file('root-cert.pem'))) {
         const root = pki.createRootCA();
         fs.writeFileSync(file('root-key.pem'), root.keyPem);
         fs.writeFileSync(file('root-cert.pem'), root.certPem);
-        const enroll = Object.fromEntries(hostIds.map((id) => [id, crypto.randomBytes(16).toString('hex')]));
+        const enroll = Object.fromEntries(topology.hosts.map((id) => [id, crypto.randomBytes(16).toString('hex')]));
         fs.writeFileSync(file('enroll.json'), JSON.stringify(enroll, null, 2));
         fs.writeFileSync(file('issued.json'), '{}');
     }
@@ -29,8 +29,8 @@ function initCA(dataDir = DATA_DIR, hostIds = topology.hosts) {
     };
 }
 
-function startCA({ port = topology.ca.port, dataDir = DATA_DIR, log = console.log } = {}) {
-    const ca = initCA(dataDir);
+function startCA({ port = topology.ca.port, log = console.log } = {}) {
+    const ca = initCA();
     const issued = JSON.parse(fs.readFileSync(ca.issuedFile, 'utf8')); // serial -> { id, fingerprint, issuedAt }
     const root = new crypto.X509Certificate(ca.certPem);
 
@@ -94,12 +94,15 @@ function startCA({ port = topology.ca.port, dataDir = DATA_DIR, log = console.lo
             res.end(JSON.stringify(result));
         });
     });
-    return new Promise((resolve) => server.listen(port, () => {
+    server.on('error', (e) => {
+        console.error(tag, e.code === 'EADDRINUSE' ? `порт ${port} зайнятий — CA-сервер уже запущено` : e.message);
+        process.exit(1);
+    });
+    server.listen(port, () => {
         log(tag, `CA-сервер на http://localhost:${port}, root: ${pki.commonNameOf(root)}, SHA-256 ${root.fingerprint256.slice(0, 23)}…`);
-        resolve({ server, rootCertPem: ca.certPem });
-    }));
+        if (process.send) process.send({ started: true });   // запущено з network.js або demo.js
+    });
 }
 
-if (require.main === module) startCA();
-
-module.exports = { startCA, initCA, DATA_DIR };
+process.on('disconnect', () => process.exit(0));
+startCA();

@@ -1,5 +1,5 @@
 {
-  "name": "rgr-full-mesh-tls",
+  "name": "rgr-dragonfly-plus-tls",
   "version": "1.0.0",
   "description": "РГР (повний варіант): імітація TLS з X.509 і CA-сервером у мережі Dragonfly+ з обміном all-to-all і обмеженим розміром радіокадру",
   "directories": {
@@ -8,6 +8,9 @@
   "scripts": {
     "ca": "node ca/ca-server.js",
     "network": "node network.js",
+    "network:split": "node network.js --without A,F",
+    "server": "node node-process.js F",
+    "client": "node node-process.js A",
     "all": "node network.js --with-ca",
     "demo": "node demo.js"
   },
