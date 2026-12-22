@@ -1,0 +1,15 @@
+{
+  "ca": { "port": 9000 },
+  "radio": {
+    "mtu": 200,
+    "comment": "mtu — максимальний розмір корисного навантаження одного радіокадру (байт)"
+  },
+  "dragonflyPlus": {
+    "groups": 3,
+    "spinesPerGroup": 2,
+    "leavesPerGroup": 2,
+    "hostsPerLeaf": 1,
+    "basePort": 9101,
+    "comment": "у групі spine і leaf з'єднані кожен з кожним; spine з однаковим номером у різних групах з'єднані глобальними каналами; хости підключені до leaf"
+  }
+}
